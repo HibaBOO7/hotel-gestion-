@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+.check/
+.env
+*.pdf
+.m2/
+*.log
+reference-project/
