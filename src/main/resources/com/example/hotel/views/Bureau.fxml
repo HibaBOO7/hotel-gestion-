@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.hotel.controller.Bureau">
+ <left>
+  <VBox prefWidth="219" styleClass="rail" spacing="6">
+   <fx:include source="Marque.fxml"/>
+   <ScrollPane fitToWidth="true" hbarPolicy="NEVER" VBox.vgrow="ALWAYS"><VBox fx:id="menu" spacing="3"/></ScrollPane>
+   <Button onAction="#sortir" text="Déconnexion" maxWidth="Infinity"/>
+  </VBox>
+ </left>
+ <center>
+  <BorderPane>
+   <top><HBox alignment="CENTER_LEFT" styleClass="entete" spacing="16">
+    <Label fx:id="titre" styleClass="titre"/>
+    <Region HBox.hgrow="ALWAYS"/>
+    <ProgressIndicator fx:id="chargement" visible="false" prefWidth="22" prefHeight="22"/>
+    <Button text="Actualiser" onAction="#actualiser"/>
+    <Label fx:id="avatar" styleClass="avatar"/>
+    <VBox><Label fx:id="nom"/><Label fx:id="role" styleClass="muted"/></VBox>
+   </HBox></top>
+   <center><StackPane fx:id="page" styleClass="page"/></center>
+   <bottom><Label fx:id="info" styleClass="toast"/></bottom>
+  </BorderPane>
+ </center>
+</BorderPane>

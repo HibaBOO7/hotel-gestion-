@@ -1,0 +1,90 @@
+package com.example.hotel;
+
+import com.example.hotel.model.Reservation;
+import com.example.hotel.model.Ligne;
+import com.example.hotel.dao.Liste;
+import com.example.hotel.enums.Fiche;
+import com.example.hotel.config.Base;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+
+import com.example.hotel.service.Accueil;
+import com.example.hotel.service.Statistiques;
+import com.example.hotel.service.Session;
+import com.example.hotel.service.Registre;
+import static com.example.hotel.Scenarios.*;
+import static com.example.hotel.enums.Statut.*;
+
+/** Base de démonstration fraîche exclusivement. */
+public class Parcours {
+    public static void main(String[] args){
+        String mot="Hotelia!2026";
+        refuse(()->Session.connecter("admin@hotelia.ma","faux"));
+        var admin=Session.connecter("admin@hotelia.ma",mot);
+        var agent=Session.connecter("accueil@hotelia.ma",mot);
+        refuse(()->agent.liste(Liste.UTILISATEUR));
+        for(var liste:Liste.values()) exiger(!admin.liste(liste).isEmpty());
+        System.out.println("Accès et listes validés");
+        var registre=new Registre(agent);
+        var gestion=new Registre(admin);
+        var tarif=new Ligne();
+        tarif.put("categorie_id",1);tarif.put("nom_saison","Été");
+        tarif.put("date_debut",LocalDate.now().plusDays(4));tarif.put("date_fin",LocalDate.now().plusDays(38));
+        tarif.put("prix_nuit",prix("800"));
+        refuse(()->gestion.sauver(Fiche.TARIF,0,tarif));
+        tarif.put("date_debut",LocalDate.now().plusDays(32));
+        int periode=gestion.sauver(Fiche.TARIF,0,tarif);
+        gestion.retirer(Fiche.TARIF,periode);
+        var travaux=new Ligne();
+        travaux.put("motif","Travaux");travaux.put("chambre_id",11);
+        travaux.put("date_debut",LocalDate.now());travaux.put("date_fin",LocalDate.now().plusDays(1));
+        refuse(()->gestion.sauver(Fiche.MAINTENANCE,0,travaux));
+        var c=new Ligne();
+        c.put("nom","Test");c.put("prenom","Inès");c.put("cin_passeport","LAB001");
+        c.put("telephone","0600000001");c.put("actif",1);
+        int id=registre.sauver(Fiche.CLIENT,0,c);c.put("nom","Modifié");registre.sauver(Fiche.CLIENT,id,c);
+        exiger(agent.liste(Liste.CLIENT).stream().anyMatch(l->l.id()==id && l.texte("nom").equals("Modifié")));
+        var a=new Accueil(agent);var j=LocalDate.now();
+        var r=new Reservation(16,id,j,j.plusDays(2),1);
+        var offre=a.estimer(r,0);
+        int cle=a.reserver(0,r,EN_ATTENTE,"",prix("50"),"CARTE",offre);
+        refuse(()->a.reserver(0,r,CONFIRMEE,"",prix("0"),"CARTE",offre));
+        refuse(()->a.arriver(cle));
+        var court=new Reservation(16,id,j,j.plusDays(1),1);
+        a.reserver(cle,court,CONFIRMEE,"",prix("0"),"ESPECES",a.estimer(court,cle));
+        a.estimer(new Reservation(16,id,j.plusDays(1),j.plusDays(2),1),0);
+        a.annuler(cle,"CARTE");a.estimer(r,0);
+        exiger(a.note(cle).total().verse().signum()==0);
+        registre.retirer(Fiche.CLIENT,id);
+        exiger(agent.liste(Liste.CLIENTS).stream().noneMatch(l->l.id()==id));
+        refuse(()->a.estimer(new Reservation(30,id,j,j.plusDays(2),1),0));
+        System.out.println("Clients, création, modification, chevauchement, contiguïté et annulation validés");
+        a.arriver(41);refuse(()->a.arriver(41));
+        a.consommer(41,0,1,2,prix("75"));
+        var note=a.note(41);exiger(note.total().services().intValue()==150);
+        var service=admin.liste(Liste.SERVICE).stream().filter(x->x.id()==1).findFirst().orElseThrow();
+        service.put("prix_unitaire",prix("180"));
+        gestion.sauver(Fiche.SERVICE,1,service);
+        exiger(a.note(41).total().services().intValue()==150);
+        a.consommer(41,note.services().getFirst().id(),1,1,prix("75"));
+        exiger(a.note(41).total().services().intValue()==75);
+        var f=a.note(31).total();
+        refuse(()->a.partir(31,f.reste().add(BigDecimal.ONE),"CARTE",f));
+        exiger(a.note(31).dossier().get("facture_id")==null);
+        a.partir(31,prix("100"),"CARTE",f);
+        refuse(()->a.partir(31,prix("0"),"CARTE",f));
+        refuse(()->a.consommer(31,0,1,1,prix("75")));
+        a.payer(31,a.note(31).total().reste(),"VIREMENT");
+        exiger(a.note(31).total().reste().signum()==0);
+        System.out.println("Séjours, corrections, facture, transaction annulée et solde validés");
+        var jours=new Statistiques(admin).mois(YearMonth.now());
+        exiger(jours.size()==YearMonth.now().lengthOfMonth());
+        exiger(jours.get(j.getDayOfMonth()-1).offre()==29);
+        exiger(jours.get(j.getDayOfMonth()-1).ventes().compareTo(f.total())==0);
+        var precedent=new Statistiques(admin).mois(YearMonth.now().minusMonths(1));
+        exiger(precedent.size()==YearMonth.now().minusMonths(1).lengthOfMonth());
+        agent.fermer();refuse(()->agent.liste(Liste.CLIENT));
+        System.out.println("Statistiques et déconnexion validées");
+    }
+}

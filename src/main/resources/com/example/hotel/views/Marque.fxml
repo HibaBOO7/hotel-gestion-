@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<HBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" alignment="CENTER_LEFT" spacing="12" styleClass="marque">
+ <SVGPath fill="#D4AF37" content="M0 32 V9 L7 5 V17 H19 V5 L26 9 V32 H19 V22 H7 V32 Z M0 5 L13 0 L26 5 L13 3 Z"/>
+ <Label text="Hôtelia" styleClass="logo"/>
+</HBox>
