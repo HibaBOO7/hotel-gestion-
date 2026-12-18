@@ -1,3 +1,7 @@
+﻿# [Version Python par défaut](README-Python.md)
+
+Ouvrir Lancer-Hotelia.cmd. Pour la version Java ci-dessous, utiliser Lancer-Hotelia-Java.cmd et Installer-Hotelia-Java.cmd.
+
 # Hôtelia — Système de gestion hôtelière
 Sujet 3 • Application de bureau en français pour la réception et la direction d’un établissement hôtelier au Maroc.
 
@@ -86,3 +90,4 @@ reference-project/              Projet étudié, hors compilation
 - Si un départ a réussi mais que l’impression échoue, rouvrir la facture dans Factures. Éviter de saisir un second règlement.
 
 Lire le [guide](docs/guide-utilisation.md), le [rapport](docs/rapport-projet.md) et les [règles](docs/regles-gestion.md).
+

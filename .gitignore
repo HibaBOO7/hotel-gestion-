@@ -6,4 +6,6 @@ target/
 *.pdf
 .m2/
 *.log
-reference-project/
+
+.venv/
+__pycache__/
