@@ -332,8 +332,8 @@ def sidebar(app, pages, user):
     side = tk.Frame(app.root, bg=NAVY, width=192)
     side.pack(side="left", fill="y")
     side.pack_propagate(False)
-    label(side, "Hôtélia", size=20, fg=IVORY).pack(anchor="w", padx=18, pady=(16, 0))
-    label(side, user, fg=GOLD).pack(anchor="w", padx=18, pady=(0, 12))
+    label(side, "Hôtélia", size=20, fg=IVORY).pack(anchor="w", padx=18, pady=(8, 0))
+    label(side, user, fg=GOLD).pack(anchor="w", padx=18, pady=(0, 6))
     button(side, "Déconnexion", app.login_screen).pack(
         side="bottom", padx=14, pady=10, fill="x"
     )
@@ -344,6 +344,7 @@ def sidebar(app, pages, user):
         b = tk.Button(
             side,
             text=name,
+            pady=0,
             bg=NAVY,
             fg="#e6f2ec",
             activebackground=BLUE,

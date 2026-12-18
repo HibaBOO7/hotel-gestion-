@@ -1,4 +1,4 @@
-﻿import re
+import re
 from contextlib import contextmanager
 from datetime import date, timedelta
 from decimal import Decimal as D, ROUND_HALF_UP
@@ -91,6 +91,7 @@ class Hotel:
             "Identifiants incorrects",
         )
         self.uid = users[0]["id"]
+        self.role = users[0]["role"]
         return self.access()
 
     def access(self, admin=False):
@@ -100,15 +101,16 @@ class Hotel:
         require(
             not admin or u["role"] == "ADMINISTRATEUR", "Accès réservé à la direction"
         )
+        require(u["role"] == self.role, "Vos droits ont changé. Reconnectez-vous.")
         return u
 
     @contextmanager
     def transaction(self, admin=False):
         self.db.begin()
         try:
-            self.access(admin)
             # Serialize hotel writes, including quotes and changes to seasonal prices.
             self.one("SELECT id FROM parametre WHERE id=1 FOR UPDATE")
+            self.access(admin)
             yield
             self.db.commit()
         except BaseException:

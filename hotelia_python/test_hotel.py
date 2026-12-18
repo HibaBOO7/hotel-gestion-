@@ -1,4 +1,4 @@
-﻿"""Integration tests against a new disposable MySQL data directory only."""
+"""Integration tests against a new disposable MySQL data directory only."""
 
 from pathlib import Path
 from contextlib import contextmanager
@@ -10,6 +10,7 @@ import tkinter as tk
 import pymysql
 from hotel import Hotel, connect, totals, pdf
 from app import App, PAGES
+import reports
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -129,6 +130,60 @@ def run(port, pw, tmp):
         if h.one("SELECT disponibilite FROM parc WHERE id=%s", x["id"])["disponibilite"]
         == "Disponible"
     )
+    from decimal import Decimal
+
+    leap = date((a.year // 4 + 1) * 4, 2, 28)
+    assert len(h.month(leap)) == 29
+    reject(h.available, a, a, 1)
+    reject(h.quote, a, b, 1000, room)
+    cat = h.save(
+        "categorie_chambre", dict(nom="Test saison", capacite=2, prix_base=450)
+    )
+    extra = h.save(
+        "chambre",
+        dict(
+            numero="TEST99", etage=1, mise_en_service=a, etat="PRETE", categorie_id=cat
+        ),
+    )
+    day = timedelta(days=1)
+    rate = h.save(
+        "tarif_saisonnier",
+        dict(
+            categorie_id=cat,
+            nom_saison="Test",
+            date_debut=leap + day,
+            date_fin=leap + 2 * day,
+            prix_nuit="562.50",
+        ),
+    )
+    maintenance = h.save(
+        "maintenance",
+        dict(
+            chambre_id=extra,
+            date_debut=leap + 2 * day,
+            date_fin=leap + 3 * day,
+            motif="Test",
+        ),
+    )
+    nights, info = h.quote(leap, leap + 2 * day, 2, extra)
+    assert len(nights) == 2 and info["nuits"] == Decimal("1012.50")
+    assert totals(dict(info, prestations=150, verse=300)) == (
+        Decimal("116.25"),
+        Decimal("1278.75"),
+        Decimal("978.75"),
+    )
+    reject(h.quote, leap, leap + 3 * day, 1, extra)
+    assert h.month(leap + 2 * day)[0]["offre"] == h.month(leap)[-1]["offre"] - 1
+    for t, k in [
+        ("maintenance", maintenance),
+        ("tarif_saisonnier", rate),
+        ("chambre", extra),
+        ("categorie_chambre", cat),
+    ]:
+        h.save(t, {}, k, True)
+    print(
+        "PASS seasonal quote, adjacent dates, capacity, leap month, maintenance and tax"
+    )
     args = (a, b, 1, room)
     q = h.quote(*args)
     book = (*args, cid, "CONFIRMEE", "", 10, "CARTE", q)
@@ -140,6 +195,8 @@ def run(port, pw, tmp):
         dict(chambre_id=room, date_debut=a, date_fin=b, motif="Test"),
     )
     h.act(key, "arriver")
+    reject(h.act, key, "arriver")
+    reject(h.act, key, "annuler")
     h.act(key, "service", service=1, expected=75, quantity=2)
     line = h.one(
         "SELECT id FROM consommation WHERE sejour_id=%s", h.dossier(key)["sejour_id"]
@@ -204,6 +261,22 @@ def run(port, pw, tmp):
                     continue
                 app.show(page)
                 root.update()
+                if page == "Tableau de bord":
+                    reports.dashboard(app, app.h.month(date.today())).destroy()
+                if page in ("Clients", "Chambres"):
+                    app.grid.selection_set("0")
+                    (reports.cards if page == "Chambres" else reports.history)(app)
+                    root.update()
+                    for win in root.winfo_children():
+                        if isinstance(win, tk.Toplevel):
+                            win.destroy()
+                if page == "Planning":
+                    app.monthly = True
+                    app.show(page)
+                    assert len(app.grid["columns"]) >= 29
+                if page in ("Séjours", "Consommations", "Paiements"):
+                    app.grid.selection_set("0")
+                    assert app.h.note(app.key())
                 assert app.grid.get_children() or page in ("Maintenance", "Tarifs")
             app.show("Factures")
             app.grid.selection_set("0")

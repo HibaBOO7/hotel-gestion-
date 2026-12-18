@@ -1,4 +1,6 @@
 import os
+import calendar
+import reports
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
@@ -16,6 +18,8 @@ PAGES = {
     "Planning": "planning",
     "Clients": "client",
     "Chambres": "chambre",
+    "Séjours": "sejour",
+    "Consommations": "consommation",
     "Services": "service",
     "Factures": "facture",
     "Paiements": "paiement",
@@ -135,6 +139,7 @@ class App:
         self.clear()
         self.admin = u["role"] == "ADMINISTRATEUR"
         self.day = date.today()
+        self.monthly = False
         sidebar(self, PAGES, u["prenom"])
         self.show("Tableau de bord" if self.admin else "Réservations")
 
@@ -245,7 +250,7 @@ class App:
                     (
                         self.day.replace(day=1) + timedelta(days=32 if n > 0 else -1)
                     ).replace(day=1)
-                    if t == "stats"
+                    if t == "stats" or self.monthly
                     else self.day + timedelta(days=n * 7)
                 )
                 self.refresh()
@@ -253,7 +258,9 @@ class App:
             add("‹", lambda: move(-1))
             label(
                 bar,
-                self.day.strftime("%m / %Y" if t == "stats" else "%d / %m / %Y"),
+                self.day.strftime(
+                    "%m / %Y" if t == "stats" or self.monthly else "%d / %m / %Y"
+                ),
                 weight="bold",
             ).pack(side="left", padx=8)
             add("›", lambda: move(1))
@@ -267,17 +274,30 @@ class App:
                 sales = sum(x["ventes"] for x in rows)
                 currency = h.one("SELECT devise FROM parametre")["devise"]
                 metrics(self.body, rates, sales, currency)
+                add("Activité et graphiques", lambda: reports.dashboard(self, rows))
             else:
+
+                def toggle():
+                    self.monthly = not self.monthly
+                    self.refresh()
+
+                add("Semaine" if self.monthly else "Mois", toggle)
+                start = self.day.replace(day=1) if self.monthly else self.day
+                span = (
+                    calendar.monthrange(start.year, start.month)[1]
+                    if self.monthly
+                    else 7
+                )
                 rooms = h.rows("SELECT id,numero FROM chambre ORDER BY numero")
                 bookings = h.rows(
-                    "SELECT * FROM dossier WHERE statut IN ('EN_ATTENTE','CONFIRMEE','EN_COURS')"
+                    "SELECT id,reference,client,statut,chambre_id,date_arrivee,date_depart FROM dossier WHERE statut<>'ANNULEE' ORDER BY statut='TERMINEE'"
                 )
                 repairs = h.rows("SELECT * FROM maintenance")
                 rows = []
                 for room in rooms:
                     row = {"chambre": room["numero"]}
-                    for j in range(7):
-                        d = self.day + timedelta(days=j)
+                    for j in range(span):
+                        d = start + timedelta(days=j)
                         cell = next(
                             (
                                 x["reference"]
@@ -308,7 +328,10 @@ class App:
                 add("Modifier", lambda: self.edit(t, self.selected()))
                 if t != "parametre":
                     add("Retirer", lambda: self.remove(t))
+            if t == "client":
+                add("Historique", lambda: reports.history(self))
             if t == "chambre":
+                add("Cartes", lambda: reports.cards(self))
                 add(
                     "Nettoyage terminé",
                     lambda: self.perform(h.clean, self.selected()["id"]),
@@ -328,13 +351,14 @@ class App:
                 ]:
                     add(txt, lambda a=action: self.operation(a))
                 bar = toolbar()
-            elif t == "facture":
-                rows = h.rows(
-                    "SELECT d.id reservation_id,f.numero_facture,f.identite,f.numero_chambre,f.date_facture,f.montant_total,d.devise,f.statut FROM facture f JOIN dossier d ON d.facture_id=f.id ORDER BY f.id DESC"
-                )
             else:
-                rows = h.rows("SELECT * FROM paiement ORDER BY id DESC")
-            if t != "paiement":
+                rows = h.rows(reports.LISTS[t])
+                if t in ("sejour", "consommation"):
+                    add("Service", lambda: self.operation("service"))
+                if t == "sejour":
+                    add("Départ", lambda: self.operation("partir"))
+                    bar = toolbar()
+            if t not in ("paiement", "consommation"):
                 add("Encaisser", lambda: self.operation("payer"))
             add("Détail", self.detail)
             add("PDF", lambda: self.export(False))
@@ -346,6 +370,37 @@ class App:
             frame, columns=columns, show="headings", selectmode="browse"
         )
         self.grid = grid
+        if t == "planning":
+            lookup = {x["reference"]: x for x in bookings}
+            hint = label(
+                self.body,
+                "Survolez une réservation pour voir le client. Cliquez pour ouvrir la note.",
+            )
+            hint.pack(anchor="w")
+
+            def inspect(event, open_note=False):
+                item = grid.identify_row(event.y)
+                col = grid.identify_column(event.x)
+                if not item or col in ("", "#0", "#1"):
+                    return
+                record = lookup.get(grid.set(item, col))
+                hint.configure(
+                    text=record["client"] + " · " + record["statut"] if record else " "
+                )
+                if open_note and record:
+                    self.detail(record["id"])
+
+            grid.bind("<Motion>", inspect)
+            grid.bind("<ButtonRelease-1>", lambda e: inspect(e, True))
+        elif t in reports.LISTS or t == "dossier":
+            grid.bind(
+                "<Double-1>", lambda e: self.detail() if grid.selection() else None
+            )
+        elif t in FIELDS and (self.admin or t == "client"):
+            grid.bind(
+                "<Double-1>",
+                lambda e: self.edit(t, self.selected()) if grid.selection() else None,
+            )
         grid.tag_configure("alt", background="#f3f8f5")
         grid.tag_configure("plain", background="white")
 
@@ -463,6 +518,7 @@ class App:
             "Réservation",
             [
                 "client_id",
+                "categorie_id",
                 "date_arrivee",
                 "date_depart",
                 "nombre_personnes",
@@ -470,7 +526,16 @@ class App:
                 "observations",
             ],
             r,
-            {"client_id": clients},
+            {
+                "client_id": clients,
+                "categorie_id": {
+                    0: "Toutes les catégories",
+                    **{
+                        x["id"]: x["nom"]
+                        for x in h.rows("SELECT id,nom FROM categorie_chambre")
+                    },
+                },
+            },
         )
         if not v:
             return
@@ -482,6 +547,7 @@ class App:
         rooms = {
             x["id"]: f"{x['numero']} · {x['nom']} · {x['prix_base']} de base"
             for x in h.available(a, b, n, key)
+            if not v["categorie_id"] or x["categorie_id"] == v["categorie_id"]
         }
         require(rooms, "Aucune chambre disponible")
         w = self.form(
@@ -495,8 +561,9 @@ class App:
         args = (a, b, n, w["chambre_id"])
         q = h.quote(*args, key)
         tax, total, due = totals(q[1])
-        if messagebox.askyesno(
-            "Devis",
+        if reports.confirm_quote(
+            self.root,
+            q[0],
             f"{len(q[0])} nuitées · taxes {tax}\nTotal {total} {q[1]['devise']} · reste avant acompte {due}\nConfirmer ?",
         ):
             self.perform(
@@ -538,7 +605,14 @@ class App:
             v = self.form(
                 "Service · 0 pour retirer",
                 ["service", "quantite"],
-                {"quantite": 1},
+                (
+                    {
+                        "quantite": self.selected()["quantite"],
+                        "service": ("edit", self.selected()["id"], None),
+                    }
+                    if self.page == "Consommations"
+                    else {"quantite": 1}
+                ),
                 {"service": opts},
             )
             if not v:
@@ -572,12 +646,12 @@ class App:
         if v:
             self.perform(h.act, key, action, v.get("montant", 0), v["mode"], expected=r)
 
-    def detail(self):
+    def detail(self, key=None):
         box = tk.Toplevel(self.root)
         box.title("Détail du dossier")
         text = tk.Text(box, width=94, height=26, padx=18, pady=18)
         text.pack()
-        text.insert("end", "\n".join(self.h.note(self.key())))
+        text.insert("end", "\n".join(self.h.note(key or self.key())))
         text.configure(state="disabled")
 
     def export(self, printing):

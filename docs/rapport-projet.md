@@ -8,14 +8,14 @@ Un établissement vend des nuitées, accueille des personnes et fournit des pres
 À la réception, deux agents peuvent proposer la même chambre au même moment. Un tarif peut aussi changer entre la réservation et le départ. Comment garantir une seule vente pour une chambre et une nuit, conserver le montant annoncé et calculer le revenu et l’occupation à partir d’événements vérifiables ?
 
 ## Objectifs
-L’application doit raccourcir la recherche de disponibilité, tracer les opérations financières et permettre à la direction d’expliquer les écarts entre prévisions et fréquentation. L’étude préalable de [PMS](analyse.md) a permis de retenir un découpage JavaFX, services et DAO, puis de l’adapter au domaine hôtelier.
+L’application doit raccourcir la recherche de disponibilité, tracer les opérations financières et permettre à la direction d’expliquer les écarts entre prévisions et fréquentation. L’[analyse](analyse.md) explique le découpage entre les vues, les opérations de gestion et la base de données.
 
 ## Cahier des charges
 ### Besoins fonctionnels
 La réception tient le fichier des voyageurs, estime un séjour, bloque une chambre, perçoit les avances et suit les prestations. Elle vérifie l’identité du voyageur à l’arrivée et présente une note détaillée au départ. La direction configure l’établissement, les tarifs, le parc, les comptes et les indicateurs mensuels.
 
 ### Besoins non fonctionnels
-Le poste cible fonctionne sous Windows. Les formulaires sont en français et les dates affichées au format jour/mois/année. Les écritures interdépendantes sont atomiques. Les données monétaires associent DECIMAL et BigDecimal. Les mots de passe sont hachés et l’accès au serveur est configuré hors du code. La vérification visuelle sur les deux résolutions reste une étape de recette.
+Le poste cible fonctionne sous Windows. Les formulaires sont en français et les dates affichées au format AAAA-MM-JJ. Les écritures interdépendantes sont atomiques. Les données monétaires associent DECIMAL et decimal.Decimal. Les mots de passe sont hachés et l’accès au serveur est configuré hors du code. La vérification visuelle sur les deux résolutions reste une étape de recette.
 
 ## Règles de gestion
 Le séjour de deux nuits du 30 avril au 2 mai utilise le 30 avril et le 1er mai. La chambre peut être revendue à partir du 2 mai. Le contrôle porte à la fois sur la catégorie, les dates, les travaux prévus et les réservations actives. Les [règles détaillées](regles-gestion.md) décrivent aussi les départs décalés et le report de solde.
@@ -36,15 +36,15 @@ Le [modèle physique](MPD.md) utilise MySQL 8 et ses contraintes de domaine. Les
 ## Architecture logicielle et technologies
 ```mermaid
 flowchart LR
-  A[FXML et CSS] --> B[Contrôleurs JavaFX]
+  A[Interface Tkinter] --> B[app.py et reports.py]
   B --> C[Session et services]
   C --> D[Modèles et calculs]
-  C --> E[DAO JDBC]
+  C --> E[PyMySQL]
   E --> F[(MySQL 8)]
-  B --> G[PDFBox]
+  B --> G[ReportLab]
 ```
 
-Maven rassemble le JDK 21, JavaFX, Ikonli, jBCrypt, Connector/J, PDFBox et JUnit. Les contrôleurs mutualisent les champs de saisie et les tableaux. Les services contrôlent les droits avant les écritures. Le DAO lie les paramètres, parcourt les résultats et ferme les ressources. La couche Base choisit la validation ou l’annulation de la transaction.
+Python relie les vues Tkinter de design.py aux transactions de hotel.py. PyMySQL transmet les paramètres séparément des requêtes. Les comptes applicatifs utilisent bcrypt et les factures PDF sont générées par ReportLab.
 
 ## Réalisation
 ### Parcours de réservation
@@ -60,4 +60,4 @@ Le calendrier récursif construit chaque journée du mois. Une nuit du 31 janvie
 Les contrôles ciblent les limites de période, la capacité, les tarifs adjacents, le refus de deux achats concurrents et la stabilité des montants. Le scénario de dépassement du solde vérifie l’absence de facture résiduelle après annulation de la transaction. Le [compte rendu de recette](tests.md) distingue les contrôles exécutés et ceux à terminer sur le poste cible.
 
 ## Conclusion et perspectives
-Les essais isolés confirment le comportement des règles et des transactions sur les données de démonstration. La livraison doit encore passer la recette avec les dépendances Maven et la pile graphique réelles. Une évolution pour plusieurs hôtels demanderait un cloisonnement par établissement et des verrous plus fins. La gestion des prolongations, la facturation multidevise et un journal d’audit nominatif sont trois prolongements possibles.
+Les essais isolés confirment le comportement des règles et des transactions sur les données de démonstration. La connexion au serveur de production et l’impression physique restent à vérifier. Une évolution pour plusieurs hôtels demanderait un cloisonnement par établissement et des verrous plus fins. La gestion des prolongations, la facturation multidevise et un journal d’audit nominatif sont trois prolongements possibles.

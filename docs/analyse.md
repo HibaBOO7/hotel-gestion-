@@ -1,4 +1,6 @@
-# Étude préalable
-Le POM de PMS associe Java 23, JavaFX 17, Connector/J, FontAwesomeFX, JUnit et le lanceur modulaire. Main charge les écrans FXML. LoginController interroge AdminDAO et le parcours de récupération utilise plusieurs scènes et un envoi de courriel. La comparaison directe dans validateAdmin et les paramètres statiques de DataBaseManager motivent BCrypt et les variables d'environnement.
-Les modèles mutables décrivent clients, places, sessions et paiements. Les DAO proposent des insertions, lectures, modifications et suppressions paramétrées. CustomerService agrège les abonnements et PaymentService combine calculs et accès JDBC. DashboardController commute les panneaux de MainScreen par setVisible et associe cartes, courbes, secteurs et barres. Les feuilles login, recover et dashboard séparent les styles, mais le grand écran concentre la navigation.
-Hôtelia conserve Maven, FXML, les DAO et les services. Chaque opération métier utilise une connexion transactionnelle. Des projections en lecture alimentent les tableaux. Les formulaires partagent un composant et la navigation reconstruit uniquement le contenu. La disponibilité dépend des intervalles, des immobilisations et du séjour réel. Les prix sont copiés au moment de la vente.
+# Analyse des besoins
+La réception doit trouver une chambre disponible pour chaque nuit du séjour et annoncer un prix avant de confirmer. Une seconde vente peut intervenir pendant la consultation du devis. Hôtélia reprend donc le calcul dans une transaction et vérifie les disponibilités avant toute écriture.
+
+La direction configure les catégories, les tarifs et les comptes. Le tableau de bord distingue les périodes réservées des séjours réels. La maintenance réduit le nombre de nuitées offertes.
+
+L’interface Tkinter délègue les contrôles et transactions à la classe Hotel. Les vues MySQL parc et dossier alimentent les listes et les rapports. Les prix enregistrés avec chaque nuitée et prestation préservent les factures après modification du catalogue.

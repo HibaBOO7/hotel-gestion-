@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import javafx.scene.control.*?>
-<?import javafx.scene.layout.*?>
-<?import javafx.scene.shape.*?>
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" spacing="14">
- <FlowPane fx:id="actions" hgap="8" vgap="8"/>
- <StackPane fx:id="contenu" VBox.vgrow="ALWAYS"/>
-</VBox>
